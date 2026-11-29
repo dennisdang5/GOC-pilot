@@ -184,7 +184,23 @@ Same system prompt as zero-shot, so differences come from the examples alone.
   notes), and `yes` calls mark candidates for human review. A `yes` alone is noisy (PPV ≈
   0.3–0.4 here), so prevalence estimated from model calls would be inflated unless corrected.
 - **Few-shot did not help.** With 4 synthetic examples, llama3.1 was no better than zero-shot
-  and less stable on dev.
+  and less stable on dev. Likely reasons:
+  - *The examples did not carry over to other note types.* They are short, physician-style
+    synthetic notes. Few-shot's extra errors fell on other types (3 discharge summaries and 1
+    General note among its false positives; both of its misses were Social Work notes), while
+    on Physician notes the two configs were about even.
+  - *llama3.1 few-shot is unstable when the examples change.* Its dev F1 went 0.67, 0.80, 0.67,
+    0.75, then `no` on every note in r4. A config that swings this much with its examples is
+    unlikely to beat a steady zero-shot baseline.
+  - *Too little data to choose the examples.* The r3 examples were picked on 30 dev notes with
+    8 positives, so the set that looked best there may not generalize.
+  - *Hypothesis (untested): the examples teach surface features, not the rule.* With only 4
+    examples, the model may copy their wording instead of learning to tell a documented
+    conversation from an order, status line or plan.
+  - *Hypothesis (untested): the examples are much shorter than real notes.* Real notes can run to
+    several thousand tokens (the longest few-shot test prompt was about 7.7k tokens). Short
+    examples may not show how to find the one sentence that describes a conversation inside a
+    long note.
 
 ## 7. Deviations from the plan (full log in `CLAUDE.md` §3.6)
 
