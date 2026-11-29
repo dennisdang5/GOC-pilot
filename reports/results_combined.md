@@ -12,8 +12,7 @@ estimates favor zero-shot (F1 0.50 vs 0.44; sensitivity 0.95 vs 0.85; PPV 0.34 v
 specificity 0.54 vs 0.50). The whole gap comes from test_b; on test_a the totals are identical.
 
 - Both configs find most GOC notes but **over-call `yes`**: 56 (zero-shot) and 57 (few-shot)
-  `yes` calls for 20 gold positives. PPV ≈ 0.3 means about 2 of every 3 `yes` calls are wrong,
-  which matters for Stage 6 silver labels.
+  `yes` calls for 20 gold positives. PPV ≈ 0.3 means about 2 of every 3 `yes` calls are wrong.
 - Both are far below their dev scores (zero-shot dev F1 0.84; few-shot r3 dev F1 0.75).
   Dev was tuned on and its labels revised after seeing output, so dev was optimistic.
 - Grounded recall: zero-shot 0.60, few-shot 0.65. Quotes verified on `yes`: 42/56 vs 43/57.

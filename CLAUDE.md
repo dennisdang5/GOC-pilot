@@ -3,15 +3,16 @@
 **What this project is.** We test whether small, locally run open-weight LLMs can tell when a
 MIMIC-III clinical note documents a **goals-of-care (GOC) conversation**. MIMIC-III has no GOC
 labels, so we build our own: a physician labels a test set and team members label a dev set. We
-tune prompts on dev, score the frozen prompts once on test, and then use the best configuration to
-"silver-label" the large unlabeled pool (weak supervision).
+tune prompts on dev and score the frozen prompts once on test. (Silver-labeling the unlabeled
+pool was dropped from the pilot on 2026-11-28, §3.6.)
 
 **Where things stand:** data prep, sampling, labeling, the LLM pipeline and evaluation are all
 built. Dev is being tuned in **rounds** (one prompt version each, all kept): see
 [`reports/rounds_dev.md`](reports/rounds_dev.md). Rounds r0–r4 are scored, and dev tuning is
 over. **llama3.1 zero-shot** is the selected config, and it has been scored on test (§5). llama3.1
 **few-shot (r3 prompts)** was added on 2026-11-26 as a secondary test comparison (§3.6) and was
-scored on 2026-11-28: comparable to zero-shot (combined McNemar p = 0.36). Stage 6 is next.
+scored on 2026-11-28: comparable to zero-shot (combined McNemar p = 0.36). **The pilot is
+complete**: the write-up is [`reports/final_report.md`](reports/final_report.md).
 
 ---
 
@@ -72,12 +73,12 @@ ROW_IDs.
 ## 3. Study design
 
 **Goal.** Find out whether local LLMs can identify GOC documentation in MIMIC-III notes,
-validated against a small physician-labeled gold standard. Then use the best configuration as a
-weak-supervision (silver) labeler for the larger unlabeled pool.
+validated against a small physician-labeled gold standard.
 
-**Scope: Milestone 1 only.** Develop and evaluate an LLM-assisted weak-supervision approach to
-identify GOC conversations, using the small human-labeled sets for development and evaluation.
-Out of scope this semester (don't build unless asked):
+**Scope: Milestone 1 only.** Develop and evaluate an LLM-based approach to identify GOC
+conversations, using the small human-labeled sets for development and evaluation.
+Out of scope for the pilot (don't build unless asked):
+- silver labeling of the unlabeled pool (former Stage 6; dropped 2026-11-28, §3.6),
 - component-level content / comprehensiveness (former Milestone 2),
 - keyword-baseline comparison,
 - trade-off analysis.
@@ -90,7 +91,7 @@ Out of scope this semester (don't build unless asked):
 | **Test supplement** (`test_b`) | 50 | Physician only | Enriched for positives (added 2026-10-26). Same freeze as test_a. |
 | **Dev** | 30 | 5 members × 6 notes, one labeler per note | Prompt tuning and error inspection. |
 | **Few-shot examples** | ~6 | Synthetic (hand-written) | In-prompt demonstrations. Can never leak into test. |
-| **Unlabeled pool** | everything else (~61.8k) | The best LLM config | Silver labeling (Stage 6). |
+| **Unlabeled pool** | everything else (~61.8k) | — | Not used in the pilot (silver labeling dropped 2026-11-28). |
 
 Test_a, test_b and dev are disjoint, and no patient appears in more than one of them.
 "**Combined**" means test_a + test_b, scored together.
@@ -116,8 +117,8 @@ Sampling rules:
 - The stratum is hidden during labeling. It is kept for analysis, e.g. how much real GOC sits in
   cues_missing.
 - **No sampling weights.** All metrics are reported unweighted on the sample, with per-stratum
-  breakdowns. Pool-level prevalence comes from the Stage 6 silver labels, not from re-weighting
-  test.
+  breakdowns. The pilot does not estimate pool-level prevalence (silver labeling was dropped),
+  and test is never re-weighted to estimate it.
 
 ### 3.3 Labeling
 
@@ -270,6 +271,10 @@ order.
     comparison and must not be used to re-select the config for Stage 6 without saying so.
   - The zero-shot `truncated` prediction on test_b (ROW_ID 473790, output hit `num_predict`;
     gold no) was kept and scored as `no` (user decision).
+- **2026-11-28, silver labeling (Stage 6) dropped from the pilot.** User decision after both
+  test runs were scored. The pilot ends at evaluation; the unlabeled pool is not labeled and no
+  pool-level prevalence is estimated. `src/weak/` stays empty. Removed from
+  `reports/final_report.md` (`a6f0742`).
 
 ---
 
@@ -277,8 +282,9 @@ order.
 
 ```
 MIMIC CSVs → Parquet → cohort → candidate notes → strata → test/dev samples
-           → labeling (local app) → LLM predictions (CARC) → evaluation → silver labels
+           → labeling (local app) → LLM predictions (CARC) → evaluation
 ```
+(Silver labels of the unlabeled pool were the planned last stage; dropped 2026-11-28, §3.6.)
 See `ARCHITECTURE.md` for module contracts.
 
 ### 4.1 Stage 1 · Data preparation (done)
@@ -560,7 +566,7 @@ Decisions (user-approved 2026-10-29):
 
 ---
 
-## 5. Status and next steps (2026-11-28, test sets scored: zero-shot + few-shot r3; Stage 6 next)
+## 5. Status (2026-11-28, pilot complete: test sets scored, final report written)
 
 **Labels (all in):**
 - dev 30/30 (5 members; 8 yes, 22 no, 0 unclear after the 2026-11-06 and 2026-11-11
@@ -755,7 +761,7 @@ checked identical to `bdace5a`. Hand-written summaries are in each `reports/resu
 - Few-shot grounded recall is higher: combined 0.65 (0.43–0.82) vs 0.60; quotes verified on yes
   43/57.
 - Both configs over-call yes (56–57 yes calls for 20 gold positives, PPV ≈ 0.3). This is the
-  main issue for Stage 6.
+  main error.
 
 **Few-shot (r3) test run steps (§3.6, 2026-11-26), all done:**
 1. ✅ r3 re-freeze pushed (`de581d2`, which also cut the slurm time limit to 30 min) and pulled
@@ -778,11 +784,12 @@ checked identical to `bdace5a`. Hand-written summaries are in each `reports/resu
    test_a).
 6. ✅ Add the few-shot test results table under the zero-shot one in this section.
 
-**▶ Resume here: Stage 6, silver labeling** with the frozen primary config (llama3.1 zero-shot),
-not started. Design choices (subsample size and strategy, how to handle the low PPV) go to the
-user first.
+**Final report (2026-11-28):** [`reports/final_report.md`](reports/final_report.md) (`59e6d5e`,
+later edits `0f7a1c8`, `a6f0742`).
 
-Stage 6 notes: the full pool takes ≈ 2 days at ~2.5 s/note, so subsample.
+**▶ Pilot complete.** Silver labeling (Stage 6) was dropped (§3.6, 2026-11-28). Possible future
+work, not started: larger local models, a fresh and larger test set, a two-step prompt (see the
+report's §9).
 
 **Notes:**
 - **Earlier local runs (superseded).** Local dev runs stopped partway when the PC hard-powered-off
@@ -815,7 +822,8 @@ Stage 6 notes: the full pool takes ≈ 2 days at ~2.5 s/note, so subsample.
 - **Wilson CI**: 95% confidence interval for a proportion, well-behaved at small n.
 - **McNemar / Holm**: paired test of two models on the same notes / correction for testing many
   pairs.
-- **Silver labels**: LLM-generated labels on the unlabeled pool (weak supervision).
+- **Silver labels**: LLM-generated labels on the unlabeled pool (weak supervision). Planned as
+  Stage 6, dropped from the pilot 2026-11-28.
 
 ### Repo layout
 ```
@@ -834,7 +842,7 @@ src/
   llm/                # schema, prompts/, fewshot.jsonl (synthetic), notes, run, validate
   eval/               # metrics.py (CIs, McNemar, span rates, error ROW_IDs), report_md.py,
                       # triage_app.py (local dev error viewer)
-  weak/               # silver labeling of the unlabeled pool (not started)
+  weak/               # empty: silver labeling dropped from the pilot (2026-11-28)
 tests/                # synthetic data only; fixtures/ for synthetic notes
 docs/labeling.md      # labeler guide (also the GOC-labeler README)
 docs/carc.md          # running the LLM pipeline on USC CARC Discovery
