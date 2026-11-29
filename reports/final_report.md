@@ -1,8 +1,7 @@
 # Final report: detecting goals-of-care documentation in MIMIC-III with local LLMs (Milestone 1)
 
 *Pilot study, fall 2026. Written 2026-11-28 from the aggregate reports in `reports/` and the
-decision log in `CLAUDE.md` §3.6. Contains exact MIMIC-III aggregate counts (some below 10):
-keep in the private repo, do not share outside the team.*
+decision log in `CLAUDE.md` §3.6.*
 
 ## Summary
 
