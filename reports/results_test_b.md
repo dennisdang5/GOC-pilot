@@ -1,5 +1,35 @@
 # Results: test_b set
 
+<!-- summary:start -->
+## Summary
+
+*Hand-written, 2026-11-28. Re-renders keep this block as-is, so check it against the tables
+after any re-score.*
+
+**Finding.** On test_b, few-shot does worse on point estimates in every metric: +3 FP and +2 FN
+(sensitivity 1.00 → 0.82, PPV 0.30 → 0.24, specificity 0.33 → 0.26, F1 0.46 → 0.37). The
+difference is **not significant**: of the 11 notes where they disagree, zero-shot is right on 8
+and few-shot on 3 (McNemar p = 0.23, **comparable**).
+
+- Both configs say `yes` to most notes (zero-shot 37/50, few-shot 38/50). test_b's non-GOC notes
+  are cue-rich and charted near death (comfort orders, code status, planned meetings), the same
+  patterns behind the dev false positives.
+- Grounded recall is higher for few-shot (0.73 vs 0.55): its `yes` calls on gold-yes notes came
+  with verified quotes more often. Quotes verified on `yes`: 29/38 vs 27/37.
+- Zero-shot has 1 failed call (`truncated`, output hit `num_predict`; gold no), scored as `no`
+  (user decision). Few-shot had none.
+
+**Caveats.**
+- llama3.1 **zero-shot is the selected (primary) config**, frozen on dev on 2026-11-23. Few-shot
+  (r3 prompts, `152a46a1e633`) was added on 2026-11-26, **after the zero-shot test results had
+  been seen** (CLAUDE.md §3.6). It is a secondary comparison and is not used to re-select the
+  config.
+- Both configs share the same system / user prompt (`98dca2eeac05`); few-shot adds the 4 synthetic
+  r3 examples (2 yes, 2 no). So any difference comes from the examples.
+- The McNemar pair was named before the few-shot run. One test set, one physician labeler, no
+  adjudication. test_b is enriched for positives, so its PPV is not comparable with test_a's.
+<!-- summary:end -->
+
 ## Sample
 
 - Notes: **50**. Gold labels: yes 11 · no 39.
@@ -13,6 +43,7 @@ Failed model calls count as `no`. Proportions show the estimate and its 95% Wils
 | config | TP / FP / FN / TN | sensitivity (recall) | PPV (precision) | specificity | F1 | failures |
 |---|---|---|---|---|---|---|
 | `llama3.1-8b_zero_shot` | 11 / 26 / 0 / 13 | 1.00 (0.74-1.00) | 0.30 (0.17-0.46) | 0.33 (0.21-0.49) | 0.46 | 1 |
+| `llama3.1-8b_few_shot` | 9 / 29 / 2 / 10 | 0.82 (0.52-0.95) | 0.24 (0.13-0.39) | 0.26 (0.15-0.41) | 0.37 | 0 |
 
 Failures by type: `llama3.1-8b_zero_shot` truncated 1.
 
@@ -23,6 +54,7 @@ Failures by type: `llama3.1-8b_zero_shot` truncated 1.
 | config | group | TP / FP / FN / TN | sensitivity (recall) | PPV (precision) | specificity |
 |---|---|---|---|---|---|
 | `llama3.1-8b_zero_shot` | `strong` | 11 / 26 / 0 / 13 | 1.00 (0.74-1.00) | 0.30 (0.17-0.46) | 0.33 (0.21-0.49) |
+| `llama3.1-8b_few_shot` | `strong` | 9 / 29 / 2 / 10 | 0.82 (0.52-0.95) | 0.24 (0.13-0.39) | 0.26 (0.15-0.41) |
 
 ## Evidence spans
 
@@ -31,6 +63,22 @@ Each quote the model gives is checked for an exact (whitespace-normalized, case-
 | config | on `yes` answers | on `no` answers | grounded recall |
 |---|---|---|---|
 | `llama3.1-8b_zero_shot` | 27 / 37 | 0 / 0 | 0.55 (0.28-0.79) |
+| `llama3.1-8b_few_shot` | 29 / 38 | 0 / 0 | 0.73 (0.43-0.90) |
+
+## Model comparisons (exact McNemar, Holm-adjusted; pre-named pairs)
+
+Counts are notes that only A or only B got right. Pairs with Holm p ≥ 0.05 should be called comparable.
+
+How the test works, in plain terms:
+
+- It ignores notes that both models got right or both got wrong, and looks only at the notes where they disagree.
+- If one model wins most of those notes, it is probably really better. If the split is close to even, the difference could just be luck.
+- **p** is the chance of a split at least this lopsided if the two models were really equally good. Below 0.05 counts as a real difference.
+- **Holm p** raises the bar, because we compare many pairs. The more tests you run, the more likely one passes by luck.
+
+| A | B | only A right | only B right | p | Holm p |  |
+|---|---|---|---|---|---|---|
+| `llama3.1-8b_zero_shot` | `llama3.1-8b_few_shot` | 8 | 3 | 0.227 | 0.227 | comparable |
 
 ## How to read this
 

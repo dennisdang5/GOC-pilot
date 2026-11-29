@@ -10,8 +10,8 @@ tune prompts on dev, score the frozen prompts once on test, and then use the bes
 built. Dev is being tuned in **rounds** (one prompt version each, all kept): see
 [`reports/rounds_dev.md`](reports/rounds_dev.md). Rounds r0–r4 are scored, and dev tuning is
 over. **llama3.1 zero-shot** is the selected config, and it has been scored on test (§5). llama3.1
-**few-shot (r3 prompts)** was added on 2026-11-26 as a secondary test comparison (§3.6) and is
-waiting for its CARC run.
+**few-shot (r3 prompts)** was added on 2026-11-26 as a secondary test comparison (§3.6) and was
+scored on 2026-11-28: comparable to zero-shot (combined McNemar p = 0.36). Stage 6 is next.
 
 ---
 
@@ -560,7 +560,7 @@ Decisions (user-approved 2026-10-29):
 
 ---
 
-## 5. Status and next steps (2026-11-26, zero-shot scored on test; few-shot r3 run next)
+## 5. Status and next steps (2026-11-28, test sets scored: zero-shot + few-shot r3; Stage 6 next)
 
 **Labels (all in):**
 - dev 30/30 (5 members; 8 yes, 22 no, 0 unclear after the 2026-11-06 and 2026-11-11
@@ -739,30 +739,50 @@ gold `unclear`. Reports: `reports/results_{test_a,test_b,combined}.md`.
 - Verified quotes on yes: 42/56. Grounded recall (combined) 0.60 (0.39–0.78).
 - Well below dev (F1 0.84), consistent with dev being tuned on and revised after seeing output.
 
-**▶ Resume here: the llama3.1 few-shot (r3) test run (§3.6, 2026-11-26).**
+**Test results, llama3.1 few-shot r3 (CARC jobs 14943319 / 14943320, A100, scored
+2026-11-28).** Both 50/50 ok, hash `152a46a1e633`, 0 errors. Median latency 3.3 s (test_a) /
+4.0 s (test_b); max prompt 7.7k tokens. Scored with the pre-named pair; the zero-shot rows were
+checked identical to `bdace5a`. Hand-written summaries are in each `reports/results_*.md`.
+
+| Set | TP / FP / FN / TN | sens | PPV | spec | F1 | McNemar zero vs few (only-zero / only-few right) |
+|---|---|---|---|---|---|---|
+| test_a | 8 / 11 / 1 / 30 | 0.89 (0.57–0.98) | 0.42 (0.23–0.64) | 0.73 (0.58–0.84) | 0.57 | 4 / 4, p = 1.00 |
+| test_b | 9 / 29 / 2 / 10 | 0.82 (0.52–0.95) | 0.24 (0.13–0.39) | 0.26 (0.15–0.41) | 0.37 | 8 / 3, p = 0.23 |
+| combined | 17 / 40 / 3 / 40 | 0.85 (0.64–0.95) | 0.30 (0.20–0.43) | 0.50 (0.39–0.61) | 0.44 | 12 / 7, p = 0.36 |
+
+- **Comparable** on every set (no p < 0.05). Point estimates favor zero-shot, entirely from
+  test_b; on test_a the totals are identical (but 8 notes differ, 4 each way).
+- Few-shot grounded recall is higher: combined 0.65 (0.43–0.82) vs 0.60; quotes verified on yes
+  43/57.
+- Both configs over-call yes (56–57 yes calls for 20 gold positives, PPV ≈ 0.3). This is the
+  main issue for Stage 6.
+
+**Few-shot (r3) test run steps (§3.6, 2026-11-26), all done:**
 1. ✅ r3 re-freeze pushed (`de581d2`, which also cut the slurm time limit to 30 min) and pulled
    on CARC.
 2. ✅ Submitted on CARC 2026-11-26 (A100): **test_a job 14943319**, **test_b job 14943320**
    (`slurm/run_llm.sbatch test_X llama3.1:8b few_shot`).
-3. Copy `llama3.1-8b_few_shot_test_a.jsonl` and `..._test_b.jsonl` into
+3. ✅ Copy `llama3.1-8b_few_shot_test_a.jsonl` and `..._test_b.jsonl` into
    `data/prediction_runs/test/`, then into `data/predictions/`. Check 50/50 with hash
    `152a46a1e633`.
    Before copying, check the CARC logs (`slurm/logs/goc-llm-<job>.out`): `ok 50` and any error
    types / ROW_IDs. Also check: ROW_IDs match the sample, no other prompt hash, error ROW_IDs
    (counts and IDs only).
-4. `python -m src.eval.metrics --set SET --pair llama3.1-8b_zero_shot llama3.1-8b_few_shot` for
+4. ✅ `python -m src.eval.metrics --set SET --pair llama3.1-8b_zero_shot llama3.1-8b_few_shot` for
    test_a, test_b and combined → `report_md --set SET`. The zero-shot rows must match `bdace5a`.
    Failed predictions count as `no` (§4.5), as for zero-shot.
-5. Write a hand-written summary (between `<!-- summary:start -->` / `<!-- summary:end -->`) in
+5. ✅ Write a hand-written summary (between `<!-- summary:start -->` / `<!-- summary:end -->`) in
    each `reports/results_{test_a,test_b,combined}.md`: zero-shot vs few-shot, the McNemar
    result (call them "comparable" unless p < 0.05), and the caveats (few-shot added after the
    zero-shot test results were seen; zero-shot stays primary; test_b PPV not comparable with
    test_a).
-6. Add the few-shot test results table under the zero-shot one in this section, then ask before
-   committing / pushing.
+6. ✅ Add the few-shot test results table under the zero-shot one in this section.
 
-**After that:** Stage 6, silver labeling with the frozen config. The full pool takes ≈ 2 days at
-~2.5 s/note, so subsample.
+**▶ Resume here: Stage 6, silver labeling** with the frozen primary config (llama3.1 zero-shot),
+not started. Design choices (subsample size and strategy, how to handle the low PPV) go to the
+user first.
+
+Stage 6 notes: the full pool takes ≈ 2 days at ~2.5 s/note, so subsample.
 
 **Notes:**
 - **Earlier local runs (superseded).** Local dev runs stopped partway when the PC hard-powered-off
