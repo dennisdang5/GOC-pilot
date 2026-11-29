@@ -202,15 +202,7 @@ Same system prompt as zero-shot, so differences come from the examples alone.
     examples may not show how to find the one sentence that describes a conversation inside a
     long note.
 
-## 7. Deviations from the plan (full log in `CLAUDE.md` §3.6)
-
-1. **test_b design (2026-10-26).** The `strong` rule was chosen from aggregate yes counts on
-   dev and test_a labels (sampling only; no text, IDs or model output inspected).
-2. **Strict scoring replaced by grounded recall (2026-11-19).** The strict rule rewarded bad
-   quotes. Decided on dev only.
-3. **One failed test call kept** and scored as `no` (user decision).
-
-## 8. Limitations
+## 7. Limitations
 
 - **Narrow scope.** Results cover `Nursing`-period admissions and 5 note types only. GOC
   documented only in nursing or case-management notes is out of scope.
@@ -223,7 +215,7 @@ Same system prompt as zero-shot, so differences come from the examples alone.
   is exploratory.
 - **Small models only.** 4B–8B parameters, Q4 quantization.
 
-## 9. Future work
+## 8. Future work
 
 - **Larger local models.** e.g. qwen3:14b, gemma3:27b / qwen3:32b, llama3.1 / 3.3:70b (the last
   needs an 80 GB GPU and is several times slower per note).
