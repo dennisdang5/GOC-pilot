@@ -143,8 +143,7 @@ Findings:
 
 ### 5.2 Secondary: llama3.1 few-shot (r3, 4 synthetic examples)
 
-Same system prompt as zero-shot, so differences come from the examples alone. The comparison
-pair was named before the few-shot run.
+Same system prompt as zero-shot, so differences come from the examples alone.
 
 | Set | TP / FP / FN / TN | Sensitivity | PPV | Specificity | F1 | McNemar (only zero-shot right / only few-shot right) |
 |---|---|---|---|---|---|---|
