@@ -108,10 +108,10 @@ What changed:
 - **r0** baseline definition and edge-case rules.
 - **r1** rules from error triage: comfort-care orders count like code status; a planned meeting
   with a family update is `no`; the quote must be the sentence describing the conversation.
-- **r2** a user-written two-test system prompt: (A) a conversation with patient / family / proxy
+- **r2** a two-test system prompt written by the team: (A) a conversation with patient / family / proxy
   happened, (B) it had content. Plus 9 always-no and 3 yes patterns. Few-shot got 16 examples.
 - **r3** the r2 prompt with the 4 r1 examples.
-- **r4** the r2 prompt with 5 long user-written examples (and a larger context).
+- **r4** the r2 prompt with 5 long physician-written examples (and a larger context).
 
 Findings:
 - The main dev error was false positives, almost all in `cues_present` notes.

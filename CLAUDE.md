@@ -430,8 +430,8 @@ Decisions (user-approved 2026-10-28):
   - Both share `src/llm/prompts/system.txt` (definition + edge-case table) and `user.txt`.
   - Few-shot adds **synthetic** examples (`src/llm/fewshot.jsonl`) as prior user / assistant
     turns: 3 in r0, 4 in r1, **16** (6 yes, 10 no; written by the user) in r2 (2026-11-11),
-    the 4 r1 examples again in r3 (2026-11-19), and **5** new ones (4 yes, 1 no; written by the
-    user) in r4 (2026-11-20).
+    the 4 r1 examples again in r3 (2026-11-19), and **5** new ones (4 yes, 1 no; written by a
+    physician, supplied by the user) in r4 (2026-11-20).
 - **Output** (`src/llm/schema.py`): Ollama structured output (JSON schema), validated with
   pydantic. Fields in order: `evidence_span` (verbatim quote or null) → `goc_present`
   (`yes | no`, no `unclear`).
@@ -691,8 +691,9 @@ left as they were.
 
 **Round r4 (registered 2026-11-20; CARC job 14429508).** The r2 / r3
 system / user prompt is unchanged (verified identical to the r3 snapshot), with
-5 new user-written synthetic few-shot examples instead of the 4 r1 ones.
-- The examples are long, palliative-style notes (4 yes, 1 no). The user's drafts are in
+5 new physician-written synthetic few-shot examples instead of the 4 r1 ones.
+- The examples are long, palliative-style notes (4 yes, 1 no), written by a physician (user
+  confirmed 2026-11-28; earlier notes said "user-written"). The drafts are in
   `src/llm/fewshot_drafts/`, gitignored at the user's request (they are never pushed). They were
   converted to our format by a one-off script: sections joined into one note, metadata dropped.
   Every name, the pager number and the hospital / place names were replaced with MIMIC-style
