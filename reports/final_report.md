@@ -204,15 +204,11 @@ Same system prompt as zero-shot, so differences come from the examples alone.
 
 ## 7. Limitations
 
-- **Narrow scope.** Results cover `Nursing`-period admissions and 5 note types only. GOC
-  documented only in nursing or case-management notes is out of scope.
 - **Small samples.** 100 test notes and 20 positives give wide intervals; McNemar has little
   power (it could not separate zero-shot from few-shot).
 - **One gold labeler.** No inter-rater agreement, no adjudication, no human evidence spans.
 - **Enriched test_b.** Its positives are cue-rich by construction, so sensitivity on test_b and
   combined is likely optimistic for GOC written in less explicit language.
-- **Test sets now used.** They have been scored and analyzed, so any new method scored on them
-  is exploratory.
 - **Small models only.** 4B–8B parameters, Q4 quantization.
 
 ## 8. Future work
