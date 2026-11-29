@@ -19,15 +19,14 @@ decision log in `CLAUDE.md` §3.6.*
 - **Main error.** False positives on notes that *mention* GOC-related things (comfort-care
   orders, code status, planned or held family meetings, updates) without documenting a GOC
   conversation. Misses are rare.
-- **Implication.** As a silver labeler, the config is a good **high-recall screen**, but about
-  two of every three `yes` labels would be wrong at test-set prevalence. Dev scores (F1 0.84)
+- **Implication.** The config works as a **high-recall screen**, but about two of every three
+  `yes` calls would be wrong at test-set prevalence. Dev scores (F1 0.84)
   were optimistic.
 
 ## 1. Question and definition
 
 MIMIC-III has no GOC labels, so we built a labeled sample, tuned prompts on a development set,
-scored the frozen prompts once on held-out test sets, and planned to use the best configuration
-to silver-label the unlabeled pool (weak supervision, Stage 6).
+and scored the frozen prompts once on held-out test sets.
 
 **Operational definition.** A note contains documented GOC communication if it records an
 **interaction** between clinician(s) and the **patient and/or family or surrogate**, in which
@@ -182,9 +181,9 @@ pair was named before the few-shot run.
   target, and it held on dev better than on test.
 - **Dev was optimistic.** Dev F1 0.84 vs test_a 0.57. Dev had only 8 positives and was used
   for five rounds of tuning.
-- **For Stage 6 silver labels.** Useful as a screen: a `no` is usually right (1 missed positive
-  in 100 notes), and `yes` labels mark candidates. Treat silver `yes` as noisy (PPV ≈ 0.3–0.4
-  here); pool prevalence estimated from them would be inflated unless corrected.
+- **Practical use.** Useful as a screen: a `no` is usually right (1 missed positive in 100
+  notes), and `yes` calls mark candidates for human review. A `yes` alone is noisy (PPV ≈
+  0.3–0.4 here), so prevalence estimated from model calls would be inflated unless corrected.
 - **Few-shot did not help.** With 4 synthetic examples, llama3.1 was no better than zero-shot
   and less stable on dev.
 
@@ -211,8 +210,6 @@ pair was named before the few-shot run.
 
 ## 9. Future work
 
-- **Stage 6.** Silver-label a subsample of the pool with llama3.1 zero-shot (the full pool is
-  ≈ 2 days of GPU time), treating `yes` as a high-recall, low-precision label.
 - **Larger local models.** e.g. qwen3:14b, gemma3:27b / qwen3:32b, llama3.1 / 3.3:70b (the last
   needs an 80 GB GPU and is several times slower per note).
 - **A fresh, larger test set** with more positives, ideally with a second labeler, before
