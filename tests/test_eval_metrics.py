@@ -167,6 +167,22 @@ def test_test_guard_checks_only_strategies_that_ran(tmp_path):
         m.check_test_frozen("test_a", preds, frozen)                   # few-shot not frozen
 
 
+def test_baseline_round_configs(tmp_path):
+    from src.llm import run as runmod
+    assert m.parse_config("llama3.1-8b_zero_shot") == ("zero_shot", None)
+    assert m.parse_config("llama3.1-8b_few_shot_r0") == ("few_shot", "r0")
+    with pytest.raises(ValueError):
+        m.parse_config("llama3.1-8b_r0")
+    frozen, preds = tmp_path / "FROZEN", tmp_path / "pred"
+    runmod.freeze(["zero_shot"], frozen)
+    write_preds(preds, "good_zero_shot_test_a", [pred(1, "yes", set_name="test_a")])
+    write_preds(preds, "good_zero_shot_r0_test_a", [pred(1, "yes", set_name="test_a")])
+    with pytest.raises(PermissionError):
+        m.check_test_frozen("test_a", preds, frozen)                   # r0 not allowed yet
+    runmod.freeze_round("r0", frozen)
+    m.check_test_frozen("test_a", preds, frozen)
+
+
 def test_round_outputs_go_to_round_folder(tmp_path):
     assert m.output_paths("dev", "r1", tmp_path) == (
         tmp_path / "rounds" / "dev_r1" / "eval.json", tmp_path / "rounds" / "dev_r1", "errors_")

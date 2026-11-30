@@ -7,6 +7,7 @@ import pytest
 
 from src.llm import run as runmod
 from src.llm.notes import load_notes, set_row_ids
+from src.llm.rounds import ROUNDS_DIR, load_rounds
 from src.llm.validate import read_predictions
 
 NOTES = {
@@ -80,7 +81,7 @@ def test_prompt_change_reruns_all_notes(tmp_path, monkeypatch):
     replies = {r: reply(None, "no") for r in (1, 2, 3)}
     runmod.run("qwen3:8b", "few_shot", "dev", [1, 2, 3], NOTES, FakeSession(replies),
                pred_dir=tmp_path)
-    monkeypatch.setattr(runmod, "prompt_hash", lambda strategy: "newhash")
+    monkeypatch.setattr(runmod, "prompt_hash", lambda strategy, prompt_dir=None: "newhash")
     session = FakeSession(replies)
     s = runmod.run("qwen3:8b", "few_shot", "dev", [1, 2, 3], NOTES, session, pred_dir=tmp_path)
     assert s["skipped"] == 0 and s["ok"] == 3 and len(session.payloads) == 3
@@ -126,6 +127,44 @@ def test_freeze_guard(tmp_path):
     frozen.write_text(json.dumps(record))
     with pytest.raises(PermissionError):
         runmod.check_frozen("test_b", "zero_shot", frozen)
+
+
+def test_baseline_round_guard(tmp_path):
+    frozen = tmp_path / "FROZEN"
+    runmod.freeze(["zero_shot"], frozen)
+    with pytest.raises(PermissionError):
+        runmod.check_frozen("test_a", "zero_shot", frozen, "r0")       # r0 not allowed yet
+    record = runmod.freeze_round("r0", frozen)
+    assert {k: v for k, v in record["baseline_r0"].items() if k != "frozen_at"} == \
+        load_rounds()["r0"]["prompt_hash"]
+    assert "zero_shot" in record                                       # live freeze kept
+    for strategy in ("zero_shot", "few_shot"):
+        runmod.check_frozen("test_a", strategy, frozen, "r0")
+    with pytest.raises(PermissionError):
+        runmod.check_frozen("test_b", "zero_shot", frozen, "r1")       # other round: refused
+    runmod.freeze(["zero_shot"], frozen)                               # re-freeze keeps baseline
+    runmod.check_frozen("test_b", "few_shot", frozen, "r0")
+    record = json.loads(frozen.read_text())
+    record["baseline_r0"]["few_shot"] = "000000000000"                 # snapshot edited later
+    frozen.write_text(json.dumps(record))
+    with pytest.raises(PermissionError):
+        runmod.check_frozen("test_b", "few_shot", frozen, "r0")
+    with pytest.raises(ValueError):
+        runmod.freeze_round("r99", frozen)
+
+
+def test_baseline_round_uses_snapshot_and_own_file(tmp_path):
+    session = FakeSession({1: reply(None, "no")})
+    runmod.run("llama3.1:8b", "few_shot", "test_a", [1], NOTES, session, pred_dir=tmp_path,
+               prompt_round="r0")
+    r0 = ROUNDS_DIR / "r0"
+    messages = session.payloads[0]["messages"]
+    assert messages[0]["content"] == (r0 / "system.txt").read_text(encoding="utf-8").strip()
+    n_examples = sum(1 for line in (r0 / "fewshot.jsonl").read_text().splitlines() if line.strip())
+    assert len(messages) == 2 + 2 * n_examples
+    preds = read_predictions(tmp_path / "llama3.1-8b_few_shot_r0_test_a.jsonl")
+    assert preds[1].prompt_hash == load_rounds()["r0"]["prompt_hash"]["few_shot"]
+    assert not (tmp_path / "llama3.1-8b_few_shot_test_a.jsonl").exists()
 
 
 def test_note_loader(tmp_path):

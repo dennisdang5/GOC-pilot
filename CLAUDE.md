@@ -275,6 +275,24 @@ order.
   test runs were scored. The pilot ends at evaluation; the unlabeled pool is not labeled and no
   pool-level prevalence is estimated. `src/weak/` stays empty. Removed from
   `reports/final_report.md` (`a6f0742`).
+- **2026-11-30, r0 baseline added to the test sets, after both test runs were scored.** The user
+  wants the untuned r0 prompts as a baseline, to show whether the prompt engineering (r0 → r2 /
+  r3) improved test results. This is a deviation from the freeze, decided **after the zero-shot
+  and few-shot test results had been seen**.
+  - Configs: llama3.1:8b **zero-shot r0** (`6a3991073695`) and **few-shot r0** (`c13e3a72a57a`,
+    3 synthetic examples), from the snapshot `src/llm/prompt_rounds/r0/`. The r0 prompts are
+    unchanged since 2026-10-29 (before any tuning), so their test numbers are still honest
+    estimates of r0; only the decision to run them is post hoc.
+  - `num_ctx` 16384 (user decision), the same as the frozen configs, so only the prompt
+    differs. (r0 ran at 12288 on dev.) All test notes fit: r0 few-shot is shorter than the r2
+    few-shot prompt (max 13.9k + 400 on test_b).
+  - **Descriptive only** (user decision): sensitivity, PPV, specificity, F1 and grounded recall
+    side by side. No McNemar pair is named for r0, so no "better / worse" claim against r0.
+    The existing named pair (zero-shot vs few-shot) is kept.
+  - The r0 numbers are reported whatever they show.
+  - Mechanism: `FROZEN["baseline_r0"]` (`run.py --freeze-round r0`), `run.py --prompt-round r0`,
+    separate prediction files `llama3.1-8b_{strategy}_r0_{set}.jsonl` → configs
+    `llama3.1-8b_{strategy}_r0` in eval (§4.4).
 
 ---
 
@@ -462,8 +480,16 @@ Decisions (user-approved 2026-10-28):
   `--freeze zero_shot`; re-frozen 2026-11-26 with `--freeze zero_shot few_shot` (r3 prompts,
   §3.6). `metrics.py` applies the same check to every strategy that has prediction files on the
   test set. "combined" is assembled in eval, not run.
-- `slurm/run_llm.sbatch SET [MODELS] [STRATEGIES]`: optional model / strategy lists (default all
-  3 × 2). The test runs use `llama3.1:8b zero_shot` (done) and `llama3.1:8b few_shot`.
+- **Baseline rounds on test** (2026-11-30, §3.6): `run.py --freeze-round rN` adds
+  `FROZEN["baseline_rN"]` (both strategies, checked against the registry; `--freeze` keeps it).
+  `run.py --prompt-round rN` (test sets only) builds the prompts from `src/llm/prompt_rounds/rN/`
+  and writes `{model}_{strategy}_rN_{set}.jsonl`, so they never mix with the frozen config's
+  file. In eval the config is `{model}_{strategy}_rN`, checked against `baseline_rN`.
+  `src/llm/prompts.py` functions take an optional `prompt_dir` for this. `baseline_r0` was
+  added 2026-11-30.
+- `slurm/run_llm.sbatch SET [MODELS] [STRATEGIES] [PROMPT_ROUND]`: optional model / strategy
+  lists (default all 3 × 2) and a baseline round. The test runs use `llama3.1:8b zero_shot`
+  (done), `llama3.1:8b few_shot` (done) and the r0 baseline `llama3.1:8b "zero_shot few_shot" r0`.
 
 Files:
 - `src/llm/run.py --model M --strategy S --set dev [--limit N]` →
@@ -788,7 +814,24 @@ checked identical to `bdace5a`. Hand-written summaries are in each `reports/resu
 **Final report (2026-11-28):** [`reports/final_report.md`](reports/final_report.md) (`59e6d5e`,
 later edits `0f7a1c8`, `a6f0742`).
 
-**▶ Pilot complete.** Silver labeling (Stage 6) was dropped (§3.6, 2026-11-28). Possible future
+**▶ Resume here: r0 baseline on the test sets (§3.6, 2026-11-30).** Code and
+`FROZEN["baseline_r0"]` are done (tests pass); not yet committed or run.
+1. Commit / push, then `git pull` on CARC.
+2. On CARC (A100):
+   `sbatch --account=xiangren_1987 slurm/run_llm.sbatch test_a llama3.1:8b "zero_shot few_shot" r0`,
+   and the same for `test_b` (200 calls in all).
+3. Check the logs (`ok 50` per config, error types / ROW_IDs). Copy
+   `llama3.1-8b_{zero_shot,few_shot}_r0_{test_a,test_b}.jsonl` into `data/prediction_runs/test/`,
+   then `data/predictions/`, on the machine holding the other test predictions and
+   `../GOC-labeler`. Check 50/50 per file with hash `6a3991073695` / `c13e3a72a57a`.
+4. For test_a, test_b and combined:
+   `python -m src.eval.metrics --set SET --pair llama3.1-8b_zero_shot llama3.1-8b_few_shot`
+   (keeps the existing named pair; no r0 pair) → `python -m src.eval.report_md --set SET`.
+   The zero-shot / few-shot rows must not change.
+5. Update the hand-written summaries and, if wanted, `reports/final_report.md` (descriptive
+   r0 vs r2 / r3 comparison, post-hoc caveat).
+
+**Pilot complete** apart from the r0 baseline above. Silver labeling (Stage 6) was dropped (§3.6, 2026-11-28). Possible future
 work, not started: larger local models, a fresh and larger test set, a two-step prompt (see the
 report's §9).
 

@@ -8,7 +8,9 @@ Dev is scored per prompt-tuning round (src/llm/rounds.py): only predictions made
 round's prompt hashes count. --round defaults to the round matching the current prompts. Output
 goes to reports/rounds/dev_{round}/ (eval.json, errors_{config}.csv), and an existing round is not
 overwritten without --rescore (e.g. after a label revision; log it in CLAUDE.md §3.6). Test sets
-are a single frozen run and are not split into rounds.
+are a single frozen run and are not split into rounds. A baseline round run on a test set with
+src/llm/run.py --prompt-round rN has its own prediction file and shows up as an extra config
+named {model}_{strategy}_rN (checked against FROZEN["baseline_rN"]).
 
 Sets: dev, test_a, test_b, combined (test_a + test_b, assembled here). Test sets are refused until
 the prompts are frozen (src/llm/prompts/FROZEN), and their label files are not opened before then.
@@ -36,6 +38,7 @@ import csv
 import hashlib
 import itertools
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -108,24 +111,34 @@ def load_strata(part: str, derived: Path = DERIVED) -> dict[int, str]:
     return dict(zip(df["ROW_ID"].astype(int), df["stratum"]))
 
 
+CONFIG_RE = re.compile(rf"_({'|'.join(STRATEGIES)})(?:_(r\d+))?$")
+
+
+def parse_config(config: str) -> tuple[str, str | None]:
+    """config name -> (strategy, baseline round or None). Baseline-round configs end in _rN,
+    e.g. llama3.1-8b_zero_shot_r0 (test sets only, src/llm/run.py --prompt-round)."""
+    m = CONFIG_RE.search(config)
+    if not m:
+        raise ValueError(f"config {config} has no known strategy suffix")
+    return m.group(1), m.group(2)
+
+
 def strategy_of(config: str) -> str:
-    for s in STRATEGIES:
-        if config.endswith(f"_{s}"):
-            return s
-    raise ValueError(f"config {config} has no known strategy suffix")
+    return parse_config(config)[0]
 
 
 def check_test_frozen(set_name: str, pred_dir: Path = PRED_DIR,
                       frozen_path: Path = FROZEN_PATH) -> None:
-    """Raise PermissionError unless every strategy with predictions on this test set is frozen.
-    Only strategies that were run are checked, so a freeze of one strategy is enough."""
+    """Raise PermissionError unless every strategy with predictions on this test set is frozen
+    (baseline-round configs: allowed under FROZEN["baseline_rN"]). Only what was run is
+    checked, so a freeze of one strategy is enough."""
     for part in PARTS[set_name]:
         suffix = f"_{part}"
-        found = {strategy_of(p.stem[: -len(suffix)]) for p in pred_dir.glob(f"*{suffix}.jsonl")}
+        found = {parse_config(p.stem[: -len(suffix)]) for p in pred_dir.glob(f"*{suffix}.jsonl")}
         if not found:
             raise PermissionError(f"{part}: no prediction files")
-        for strategy in sorted(found):
-            check_frozen(part, strategy, frozen_path)
+        for strategy, prompt_round in sorted(found, key=lambda x: (x[0], x[1] or "")):
+            check_frozen(part, strategy, frozen_path, prompt_round)
 
 
 def load_configs(part: str, pred_dir: Path = PRED_DIR,

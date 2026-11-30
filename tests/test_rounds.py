@@ -37,6 +37,16 @@ def test_current_prompts_are_the_frozen_round():
     assert all(rounds[rid]["prompt_hash"][s] == h for s, h in frozen_hashes.items())
 
 
+def test_baseline_rounds_in_frozen_match_registry():
+    """FROZEN["baseline_rN"] (test-set baselines, 2026-11-30) must hold that round's hashes."""
+    rounds = load_rounds()
+    frozen = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
+    for key, entry in frozen.items():
+        if key.startswith("baseline_"):
+            rid = key.removeprefix("baseline_")
+            assert {s: entry[s] for s in prompts.STRATEGIES} == rounds[rid]["prompt_hash"], key
+
+
 def test_every_snapshot_reproduces_its_hashes(monkeypatch):
     for rid, e in load_rounds().items():
         assert snapshot_hashes(monkeypatch, rid) == e["prompt_hash"], rid
