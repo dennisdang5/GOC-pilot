@@ -3,8 +3,8 @@
 <!-- summary:start -->
 ## Summary
 
-*Hand-written, 2026-11-28. Re-renders keep this block as-is, so check it against the tables
-after any re-score.*
+*Hand-written, 2026-11-28; r0 baseline added 2026-12-01. Re-renders keep this block
+as-is, so check it against the tables after any re-score.*
 
 **Finding.** On test_b, few-shot does worse on point estimates in every metric: +3 FP and +2 FN
 (sensitivity 1.00 → 0.82, PPV 0.30 → 0.24, specificity 0.33 → 0.26, F1 0.46 → 0.37). The
@@ -18,6 +18,17 @@ and few-shot on 3 (McNemar p = 0.23, **comparable**).
   with verified quotes more often. Quotes verified on `yes`: 29/38 vs 27/37.
 - Zero-shot has 1 failed call (`truncated`, output hit `num_predict`; gold no), scored as `no`
   (user decision). Few-shot had none.
+
+**r0 baseline (untuned prompts).** The dev round-0 prompts, written before any tuning
+(zero-shot `6a3991073695`; few-shot `c13e3a72a57a`, 3 synthetic examples), were run on the same
+notes with the same settings (`num_ctx` 16384). They are shown side by side only: no McNemar
+test is run against r0.
+- Zero-shot r0 → r2: r2 makes 5 fewer FPs (26 vs 31) and finds 1 more positive (11 vs 10).
+  Specificity 0.21 → 0.33, F1 0.38 → 0.46.
+- Few-shot r0 → r3: r3 is lower: 2 more FPs (29 vs 27) and 1 more miss (2 vs 1).
+  F1 0.42 → 0.37.
+- Grounded recall: zero-shot r0 0.73 vs r2 0.55; few-shot r0 0.55 vs r3 0.73. No failed calls
+  in either r0 config.
 
 **Caveats.**
 - llama3.1 **zero-shot is the selected (primary) config**, frozen on dev on 2026-11-23. Few-shot
@@ -43,6 +54,8 @@ Failed model calls count as `no`. Proportions show the estimate and its 95% Wils
 | config | TP / FP / FN / TN | sensitivity (recall) | PPV (precision) | specificity | F1 | failures |
 |---|---|---|---|---|---|---|
 | `llama3.1-8b_zero_shot` | 11 / 26 / 0 / 13 | 1.00 (0.74-1.00) | 0.30 (0.17-0.46) | 0.33 (0.21-0.49) | 0.46 | 1 |
+| `llama3.1-8b_few_shot_r0` | 10 / 27 / 1 / 12 | 0.91 (0.62-0.98) | 0.27 (0.15-0.43) | 0.31 (0.19-0.46) | 0.42 | 0 |
+| `llama3.1-8b_zero_shot_r0` | 10 / 31 / 1 / 8 | 0.91 (0.62-0.98) | 0.24 (0.14-0.39) | 0.21 (0.11-0.36) | 0.38 | 0 |
 | `llama3.1-8b_few_shot` | 9 / 29 / 2 / 10 | 0.82 (0.52-0.95) | 0.24 (0.13-0.39) | 0.26 (0.15-0.41) | 0.37 | 0 |
 
 Failures by type: `llama3.1-8b_zero_shot` truncated 1.
@@ -54,6 +67,8 @@ Failures by type: `llama3.1-8b_zero_shot` truncated 1.
 | config | group | TP / FP / FN / TN | sensitivity (recall) | PPV (precision) | specificity |
 |---|---|---|---|---|---|
 | `llama3.1-8b_zero_shot` | `strong` | 11 / 26 / 0 / 13 | 1.00 (0.74-1.00) | 0.30 (0.17-0.46) | 0.33 (0.21-0.49) |
+| `llama3.1-8b_few_shot_r0` | `strong` | 10 / 27 / 1 / 12 | 0.91 (0.62-0.98) | 0.27 (0.15-0.43) | 0.31 (0.19-0.46) |
+| `llama3.1-8b_zero_shot_r0` | `strong` | 10 / 31 / 1 / 8 | 0.91 (0.62-0.98) | 0.24 (0.14-0.39) | 0.21 (0.11-0.36) |
 | `llama3.1-8b_few_shot` | `strong` | 9 / 29 / 2 / 10 | 0.82 (0.52-0.95) | 0.24 (0.13-0.39) | 0.26 (0.15-0.41) |
 
 ## Evidence spans
@@ -63,6 +78,8 @@ Each quote the model gives is checked for an exact (whitespace-normalized, case-
 | config | on `yes` answers | on `no` answers | grounded recall |
 |---|---|---|---|
 | `llama3.1-8b_zero_shot` | 27 / 37 | 0 / 0 | 0.55 (0.28-0.79) |
+| `llama3.1-8b_few_shot_r0` | 28 / 37 | 0 / 0 | 0.55 (0.28-0.79) |
+| `llama3.1-8b_zero_shot_r0` | 34 / 41 | 0 / 0 | 0.73 (0.43-0.90) |
 | `llama3.1-8b_few_shot` | 29 / 38 | 0 / 0 | 0.73 (0.43-0.90) |
 
 ## Model comparisons (exact McNemar, Holm-adjusted; pre-named pairs)

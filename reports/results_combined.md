@@ -3,8 +3,8 @@
 <!-- summary:start -->
 ## Summary
 
-*Hand-written, 2026-11-28. Re-renders keep this block as-is, so check it against the tables
-after any re-score.*
+*Hand-written, 2026-11-28; r0 baseline added 2026-12-01. Re-renders keep this block
+as-is, so check it against the tables after any re-score.*
 
 **Finding.** On the 100 combined notes, **zero-shot and few-shot are comparable**: of the 19
 notes where they disagree, zero-shot is right on 12 and few-shot on 7 (McNemar p = 0.36). Point
@@ -19,6 +19,24 @@ specificity 0.54 vs 0.50). The whole gap comes from test_b; on test_a the totals
 - Failed calls: zero-shot 1 (`truncated`, gold no, scored as `no`), few-shot 0.
 - Run cost: few-shot median latency 3.3 s (test_a) / 4.0 s (test_b) per note; max prompt 7.7k
   tokens, inside `num_ctx` 16384.
+
+**r0 baseline (untuned prompts).** The dev round-0 prompts, written before any tuning
+(zero-shot `6a3991073695`; few-shot `c13e3a72a57a`, 3 synthetic examples), were run on the same
+notes with the same settings (`num_ctx` 16384). They are shown side by side only: no McNemar
+test is run against r0.
+- Zero-shot r0 → r2: r2 makes 9 fewer FPs (37 vs 46) and finds the same 19 positives.
+  Specificity 0.42 → 0.54, PPV 0.29 → 0.34, F1 0.45 → 0.50. The confidence intervals overlap.
+- Few-shot r0 → r3: **identical combined totals** (17 / 40 / 3 / 40, F1 0.44), but from
+  different notes. r3 is better on test_a (F1 0.57 vs 0.48) and r0 is better on test_b
+  (0.42 vs 0.37).
+- Over-calling was already there before tuning: 65 (zero-shot r0) and 57 (few-shot r0) `yes`
+  calls for 20 gold positives.
+- Grounded recall is higher for zero-shot r0 than for r2 (0.75 vs 0.60; verified quotes on `yes`
+  55/65). This matches dev, where verified quotes fell after r1 required the quote to be the
+  sentence that describes the conversation. Few-shot: r0 0.50 vs r3 0.65.
+- Overall, prompt tuning gave at most a small gain on test, and it did not fix the main error
+  (over-calling `yes`). On dev, zero-shot F1 rose from 0.61 (r0) to 0.84 (r2); on test it rose
+  from 0.45 to 0.50.
 
 **Caveats.**
 - llama3.1 **zero-shot is the selected (primary) config**, frozen on dev on 2026-11-23. Few-shot
@@ -46,6 +64,8 @@ Failed model calls count as `no`. Proportions show the estimate and its 95% Wils
 | config | TP / FP / FN / TN | sensitivity (recall) | PPV (precision) | specificity | F1 | failures |
 |---|---|---|---|---|---|---|
 | `llama3.1-8b_zero_shot` | 19 / 37 / 1 / 43 | 0.95 (0.76-0.99) | 0.34 (0.23-0.47) | 0.54 (0.43-0.64) | 0.50 | 1 |
+| `llama3.1-8b_zero_shot_r0` | 19 / 46 / 1 / 34 | 0.95 (0.76-0.99) | 0.29 (0.20-0.41) | 0.42 (0.32-0.53) | 0.45 | 0 |
+| `llama3.1-8b_few_shot_r0` | 17 / 40 / 3 / 40 | 0.85 (0.64-0.95) | 0.30 (0.20-0.43) | 0.50 (0.39-0.61) | 0.44 | 0 |
 | `llama3.1-8b_few_shot` | 17 / 40 / 3 / 40 | 0.85 (0.64-0.95) | 0.30 (0.20-0.43) | 0.50 (0.39-0.61) | 0.44 | 0 |
 
 Failures by type: `llama3.1-8b_zero_shot` truncated 1.
@@ -59,6 +79,12 @@ Failures by type: `llama3.1-8b_zero_shot` truncated 1.
 | `llama3.1-8b_zero_shot` | `cues_missing` * | 0 / 0 / 0 / 15 | NA | NA | 1.00 (0.80-1.00) |
 | `llama3.1-8b_zero_shot` | `cues_present` | 8 / 11 / 1 / 15 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.58 (0.39-0.74) |
 | `llama3.1-8b_zero_shot` | `strong` | 11 / 26 / 0 / 13 | 1.00 (0.74-1.00) | 0.30 (0.17-0.46) | 0.33 (0.21-0.49) |
+| `llama3.1-8b_zero_shot_r0` | `cues_missing` * | 0 / 0 / 0 / 15 | NA | NA | 1.00 (0.80-1.00) |
+| `llama3.1-8b_zero_shot_r0` | `cues_present` | 9 / 15 / 0 / 11 | 1.00 (0.70-1.00) | 0.38 (0.21-0.57) | 0.42 (0.26-0.61) |
+| `llama3.1-8b_zero_shot_r0` | `strong` | 10 / 31 / 1 / 8 | 0.91 (0.62-0.98) | 0.24 (0.14-0.39) | 0.21 (0.11-0.36) |
+| `llama3.1-8b_few_shot_r0` | `cues_missing` * | 0 / 1 / 0 / 14 | NA | 0.00 (0.00-0.79) | 0.93 (0.70-0.99) |
+| `llama3.1-8b_few_shot_r0` | `cues_present` | 7 / 12 / 2 / 14 | 0.78 (0.45-0.94) | 0.37 (0.19-0.59) | 0.54 (0.35-0.71) |
+| `llama3.1-8b_few_shot_r0` | `strong` | 10 / 27 / 1 / 12 | 0.91 (0.62-0.98) | 0.27 (0.15-0.43) | 0.31 (0.19-0.46) |
 | `llama3.1-8b_few_shot` | `cues_missing` * | 0 / 0 / 0 / 15 | NA | NA | 1.00 (0.80-1.00) |
 | `llama3.1-8b_few_shot` | `cues_present` | 8 / 11 / 1 / 15 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.58 (0.39-0.74) |
 | `llama3.1-8b_few_shot` | `strong` | 9 / 29 / 2 / 10 | 0.82 (0.52-0.95) | 0.24 (0.13-0.39) | 0.26 (0.15-0.41) |
@@ -71,6 +97,10 @@ Failures by type: `llama3.1-8b_zero_shot` truncated 1.
 |---|---|---|---|---|---|
 | `llama3.1-8b_zero_shot` | `test_a` | 8 / 11 / 1 / 30 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.73 (0.58-0.84) |
 | `llama3.1-8b_zero_shot` | `test_b` | 11 / 26 / 0 / 13 | 1.00 (0.74-1.00) | 0.30 (0.17-0.46) | 0.33 (0.21-0.49) |
+| `llama3.1-8b_zero_shot_r0` | `test_a` | 9 / 15 / 0 / 26 | 1.00 (0.70-1.00) | 0.38 (0.21-0.57) | 0.63 (0.48-0.76) |
+| `llama3.1-8b_zero_shot_r0` | `test_b` | 10 / 31 / 1 / 8 | 0.91 (0.62-0.98) | 0.24 (0.14-0.39) | 0.21 (0.11-0.36) |
+| `llama3.1-8b_few_shot_r0` | `test_a` | 7 / 13 / 2 / 28 | 0.78 (0.45-0.94) | 0.35 (0.18-0.57) | 0.68 (0.53-0.80) |
+| `llama3.1-8b_few_shot_r0` | `test_b` | 10 / 27 / 1 / 12 | 0.91 (0.62-0.98) | 0.27 (0.15-0.43) | 0.31 (0.19-0.46) |
 | `llama3.1-8b_few_shot` | `test_a` | 8 / 11 / 1 / 30 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.73 (0.58-0.84) |
 | `llama3.1-8b_few_shot` | `test_b` | 9 / 29 / 2 / 10 | 0.82 (0.52-0.95) | 0.24 (0.13-0.39) | 0.26 (0.15-0.41) |
 
@@ -81,6 +111,8 @@ Each quote the model gives is checked for an exact (whitespace-normalized, case-
 | config | on `yes` answers | on `no` answers | grounded recall |
 |---|---|---|---|
 | `llama3.1-8b_zero_shot` | 42 / 56 | 0 / 0 | 0.60 (0.39-0.78) |
+| `llama3.1-8b_zero_shot_r0` | 55 / 65 | 0 / 0 | 0.75 (0.53-0.89) |
+| `llama3.1-8b_few_shot_r0` | 43 / 57 | 1 / 1 | 0.50 (0.30-0.70) |
 | `llama3.1-8b_few_shot` | 43 / 57 | 0 / 0 | 0.65 (0.43-0.82) |
 
 ## Model comparisons (exact McNemar, Holm-adjusted; pre-named pairs)

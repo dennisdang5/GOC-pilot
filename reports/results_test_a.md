@@ -3,8 +3,8 @@
 <!-- summary:start -->
 ## Summary
 
-*Hand-written, 2026-11-28. Re-renders keep this block as-is, so check it against the tables
-after any re-score.*
+*Hand-written, 2026-11-28; r0 baseline added 2026-12-01. Re-renders keep this block
+as-is, so check it against the tables after any re-score.*
 
 **Finding.** On test_a, zero-shot and few-shot have **identical totals**: 8 / 11 / 1 / 30 TP /
 FP / FN / TN, sensitivity 0.89, PPV 0.42, specificity 0.73, F1 0.57, and identical per-stratum
@@ -15,6 +15,16 @@ p = 1.00, **comparable**). The examples moved individual answers without changin
   is 15/15 correct `no` (no positives there).
 - Quotes on `yes`: zero-shot 15/19 verified, few-shot 14/19. Grounded recall 0.67 vs 0.56.
 - No failed calls in either config.
+
+**r0 baseline (untuned prompts).** The dev round-0 prompts, written before any tuning
+(zero-shot `6a3991073695`; few-shot `c13e3a72a57a`, 3 synthetic examples), were run on the same
+notes with the same settings (`num_ctx` 16384). They are shown side by side only: no McNemar
+test is run against r0.
+- Zero-shot r0 → r2: r0 finds the 1 positive that r2 misses (sensitivity 1.00 vs 0.89) but
+  makes 4 more FPs (15 vs 11). Specificity 0.63 → 0.73, F1 0.55 → 0.57.
+- Few-shot r0 → r3: r3 makes 2 fewer FPs (11 vs 13) and finds 1 more positive (8 vs 7).
+  F1 0.48 → 0.57. Few-shot r0 is the only config with an FP in `cues_missing` (1).
+- Grounded recall: zero-shot r0 0.78 vs r2 0.67; few-shot r0 0.44 vs r3 0.56.
 
 **Caveats.**
 - llama3.1 **zero-shot is the selected (primary) config**, frozen on dev on 2026-11-23. Few-shot
@@ -42,6 +52,8 @@ Failed model calls count as `no`. Proportions show the estimate and its 95% Wils
 |---|---|---|---|---|---|---|
 | `llama3.1-8b_few_shot` | 8 / 11 / 1 / 30 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.73 (0.58-0.84) | 0.57 | 0 |
 | `llama3.1-8b_zero_shot` | 8 / 11 / 1 / 30 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.73 (0.58-0.84) | 0.57 | 0 |
+| `llama3.1-8b_zero_shot_r0` | 9 / 15 / 0 / 26 | 1.00 (0.70-1.00) | 0.38 (0.21-0.57) | 0.63 (0.48-0.76) | 0.55 | 0 |
+| `llama3.1-8b_few_shot_r0` | 7 / 13 / 2 / 28 | 0.78 (0.45-0.94) | 0.35 (0.18-0.57) | 0.68 (0.53-0.80) | 0.48 | 0 |
 
 ## By stratum (primary rule)
 
@@ -53,6 +65,10 @@ Failed model calls count as `no`. Proportions show the estimate and its 95% Wils
 | `llama3.1-8b_few_shot` | `cues_present` | 8 / 11 / 1 / 15 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.58 (0.39-0.74) |
 | `llama3.1-8b_zero_shot` | `cues_missing` * | 0 / 0 / 0 / 15 | NA | NA | 1.00 (0.80-1.00) |
 | `llama3.1-8b_zero_shot` | `cues_present` | 8 / 11 / 1 / 15 | 0.89 (0.57-0.98) | 0.42 (0.23-0.64) | 0.58 (0.39-0.74) |
+| `llama3.1-8b_zero_shot_r0` | `cues_missing` * | 0 / 0 / 0 / 15 | NA | NA | 1.00 (0.80-1.00) |
+| `llama3.1-8b_zero_shot_r0` | `cues_present` | 9 / 15 / 0 / 11 | 1.00 (0.70-1.00) | 0.38 (0.21-0.57) | 0.42 (0.26-0.61) |
+| `llama3.1-8b_few_shot_r0` | `cues_missing` * | 0 / 1 / 0 / 14 | NA | 0.00 (0.00-0.79) | 0.93 (0.70-0.99) |
+| `llama3.1-8b_few_shot_r0` | `cues_present` | 7 / 12 / 2 / 14 | 0.78 (0.45-0.94) | 0.37 (0.19-0.59) | 0.54 (0.35-0.71) |
 
 ## Evidence spans
 
@@ -62,6 +78,8 @@ Each quote the model gives is checked for an exact (whitespace-normalized, case-
 |---|---|---|---|
 | `llama3.1-8b_few_shot` | 14 / 19 | 0 / 0 | 0.56 (0.27-0.81) |
 | `llama3.1-8b_zero_shot` | 15 / 19 | 0 / 0 | 0.67 (0.35-0.88) |
+| `llama3.1-8b_zero_shot_r0` | 21 / 24 | 0 / 0 | 0.78 (0.45-0.94) |
+| `llama3.1-8b_few_shot_r0` | 15 / 20 | 1 / 1 | 0.44 (0.19-0.73) |
 
 ## Model comparisons (exact McNemar, Holm-adjusted; pre-named pairs)
 

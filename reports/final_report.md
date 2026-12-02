@@ -1,7 +1,7 @@
 # Final report: detecting goals-of-care documentation in MIMIC-III with local LLMs (Milestone 1)
 
-*Pilot study, fall 2026. Written 2026-11-28 from the aggregate reports in `reports/` and the
-decision log in `CLAUDE.md` §3.6.*
+*Pilot study, fall 2026. Written 2026-11-28 (r0 baseline added 2026-12-01) from the aggregate
+reports in `reports/` and the decision log in `CLAUDE.md` §3.6.*
 
 ## Summary
 
@@ -16,6 +16,9 @@ decision log in `CLAUDE.md` §3.6.*
 - **Few-shot (secondary).** llama3.1 with
   4 synthetic examples was **comparable** to zero-shot on every set (combined McNemar p = 0.36),
   with point estimates slightly lower (F1 0.44).
+- **Untuned baseline.** The r0 prompts, written before any dev tuning, scored combined F1
+  **0.45** (zero-shot) and **0.44** (few-shot), vs 0.50 and 0.44 after tuning. Tuning removed
+  9 zero-shot false positives but did not fix the over-calling, so the gain on test is small.
 - **Main error.** False positives on notes that *mention* GOC-related things (comfort-care
   orders, code status, planned or held family meetings, updates) without documenting a GOC
   conversation. Misses are rare.
@@ -156,7 +159,40 @@ Same system prompt as zero-shot, so differences come from the examples alone.
 - Grounded recall combined 0.65 (0.43–0.82) vs 0.60; quotes verified on `yes` 43 / 57. No
   failed calls.
 
-### 5.3 Where the configs disagree
+### 5.3 Baseline: untuned r0 prompts
+
+To see whether the dev prompt tuning carried over to test, llama3.1 was also run with the r0
+prompts (dev round 0, before any tuning): zero-shot `6a3991073695`, and few-shot `c13e3a72a57a`
+with 3 synthetic examples. Same notes and settings as above (`num_ctx` 16384); no failed calls.
+The comparison is descriptive: no McNemar test is run against r0.
+
+Combined (100 notes, 20 gold yes):
+
+| Config | TP / FP / FN / TN | Sensitivity | PPV | Specificity | F1 | Grounded recall |
+|---|---|---|---|---|---|---|
+| zero-shot **r0** | 19 / 46 / 1 / 34 | 0.95 (0.76–0.99) | 0.29 (0.20–0.41) | 0.42 (0.32–0.53) | 0.45 | 0.75 (0.53–0.89) |
+| zero-shot r2 (selected) | 19 / 37 / 1 / 43 | 0.95 (0.76–0.99) | 0.34 (0.23–0.47) | 0.54 (0.43–0.64) | 0.50 | 0.60 (0.39–0.78) |
+| few-shot **r0** | 17 / 40 / 3 / 40 | 0.85 (0.64–0.95) | 0.30 (0.20–0.43) | 0.50 (0.39–0.61) | 0.44 | 0.50 (0.30–0.70) |
+| few-shot r3 | 17 / 40 / 3 / 40 | 0.85 (0.64–0.95) | 0.30 (0.20–0.43) | 0.50 (0.39–0.61) | 0.44 | 0.65 (0.43–0.82) |
+
+F1 by set, r0 → tuned:
+
+| Config | test_a | test_b | combined | dev |
+|---|---|---|---|---|
+| zero-shot (r0 → r2) | 0.55 → 0.57 | 0.38 → 0.46 | 0.45 → 0.50 | 0.61 → 0.84 |
+| few-shot (r0 → r3) | 0.48 → 0.57 | 0.42 → 0.37 | 0.44 → 0.44 | 0.67 → 0.75 |
+
+- **Zero-shot.** Tuning removed 9 false positives (46 → 37) and found the same 19 positives:
+  specificity 0.42 → 0.54. The confidence intervals overlap.
+- **Few-shot.** The combined totals are identical, but they come from different notes: r3 is
+  better on test_a and r0 is better on test_b.
+- **Over-calling was there from the start.** r0 made 65 (zero-shot) and 57 (few-shot) `yes`
+  calls for 20 gold positives.
+- **Quotes.** Zero-shot r0 has higher grounded recall than r2 (0.75 vs 0.60; quotes verified on
+  `yes` 55 / 65). On dev too, verified quotes fell after r1 required the quote to be the sentence
+  that describes the conversation.
+
+### 5.4 Where the configs disagree
 
 | Set | Error | Both configs | Few-shot only | Zero-shot only |
 |---|---|---|---|---|
@@ -180,6 +216,10 @@ Same system prompt as zero-shot, so differences come from the examples alone.
   target, and it held on dev better than on test.
 - **Dev was optimistic.** Dev F1 0.84 vs test_a 0.57. Dev had only 8 positives and was used
   for five rounds of tuning.
+- **Prompt tuning helped little on test.** Zero-shot F1 rose from 0.61 to 0.84 on dev (r0 → r2)
+  but only from 0.45 to 0.50 on test, through fewer false positives (46 → 37). Few-shot did not
+  change on combined. Most of the dev gain was fitted to the 30 dev notes, and the main error
+  (over-calling `yes`) survived tuning.
 - **Practical use.** Useful as a screen: a `no` is usually right (1 missed positive in 100
   notes), and `yes` calls mark candidates for human review. A `yes` alone is noisy (PPV ≈
   0.3–0.4 here), so prevalence estimated from model calls would be inflated unless corrected.
@@ -227,5 +267,5 @@ Same system prompt as zero-shot, so differences come from the examples alone.
 - Dev rounds: `reports/rounds_dev.md` and `reports/rounds/dev_r0` … `dev_r4`.
 - Sampling yield: `reports/yield_report.json`. Profiling: `reports/profile.json`.
 - Design and decisions: `CLAUDE.md` (§3 study design, §3.6 decision log, §4 pipeline).
-- Prompt hashes: zero-shot `98dca2eeac05`, few-shot r3 `152a46a1e633`. CARC test jobs:
-  few-shot 14943319 / 14943320.
+- Prompt hashes: zero-shot `98dca2eeac05`, few-shot r3 `152a46a1e633`; r0 baseline zero-shot
+  `6a3991073695`, few-shot `c13e3a72a57a`. CARC test jobs: few-shot 14943319 / 14943320.
