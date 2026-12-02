@@ -11,8 +11,10 @@ built. Dev is being tuned in **rounds** (one prompt version each, all kept): see
 [`reports/rounds_dev.md`](reports/rounds_dev.md). Rounds r0–r4 are scored, and dev tuning is
 over. **llama3.1 zero-shot** is the selected config, and it has been scored on test (§5). llama3.1
 **few-shot (r3 prompts)** was added on 2026-11-26 as a secondary test comparison (§3.6) and was
-scored on 2026-11-28: comparable to zero-shot (combined McNemar p = 0.36). **The pilot is
-complete**: the write-up is [`reports/final_report.md`](reports/final_report.md).
+scored on 2026-11-28: comparable to zero-shot (combined McNemar p = 0.36). The untuned **r0
+prompts** were scored on test as a descriptive baseline on 2026-12-01 (combined F1 0.45
+zero-shot, 0.44 few-shot). **The pilot is complete**: the write-up is
+[`reports/final_report.md`](reports/final_report.md).
 
 ---
 
@@ -290,6 +292,8 @@ order.
     side by side. No McNemar pair is named for r0, so no "better / worse" claim against r0.
     The existing named pair (zero-shot vs few-shot) is kept.
   - The r0 numbers are reported whatever they show.
+  - Scored 2026-12-01 (`445351b`). The reports (`results_*.md`, `final_report.md` §5.3) leave
+    out the post-hoc caveat (user decision 2026-12-01); this entry is the record of it.
   - Mechanism: `FROZEN["baseline_r0"]` (`run.py --freeze-round r0`), `run.py --prompt-round r0`,
     separate prediction files `llama3.1-8b_{strategy}_r0_{set}.jsonl` → configs
     `llama3.1-8b_{strategy}_r0` in eval (§4.4).
@@ -489,7 +493,8 @@ Decisions (user-approved 2026-10-28):
   added 2026-11-30.
 - `slurm/run_llm.sbatch SET [MODELS] [STRATEGIES] [PROMPT_ROUND]`: optional model / strategy
   lists (default all 3 × 2) and a baseline round. The test runs use `llama3.1:8b zero_shot`
-  (done), `llama3.1:8b few_shot` (done) and the r0 baseline `llama3.1:8b "zero_shot few_shot" r0`.
+  (done), `llama3.1:8b few_shot` (done) and the r0 baseline `llama3.1:8b "zero_shot few_shot" r0`
+  (done).
 
 Files:
 - `src/llm/run.py --model M --strategy S --set dev [--limit N]` →
@@ -592,7 +597,7 @@ Decisions (user-approved 2026-10-29):
 
 ---
 
-## 5. Status (2026-11-28, pilot complete: test sets scored, final report written)
+## 5. Status (2026-12-01, pilot complete: test sets scored incl. the r0 baseline, final report written)
 
 **Labels (all in):**
 - dev 30/30 (5 members; 8 yes, 22 no, 0 unclear after the 2026-11-06 and 2026-11-11
@@ -812,28 +817,36 @@ checked identical to `bdace5a`. Hand-written summaries are in each `reports/resu
 6. ✅ Add the few-shot test results table under the zero-shot one in this section.
 
 **Final report (2026-11-28):** [`reports/final_report.md`](reports/final_report.md) (`59e6d5e`,
-later edits `0f7a1c8`, `a6f0742`).
+later edits `0f7a1c8`, `a6f0742`; r0 baseline added in `445351b`).
 
-**▶ Resume here: r0 baseline on the test sets (§3.6, 2026-11-30).** Code and
-`FROZEN["baseline_r0"]` are done (tests pass); not yet committed or run.
-1. Commit / push, then `git pull` on CARC.
-2. On CARC (A100):
-   `sbatch --account=xiangren_1987 slurm/run_llm.sbatch test_a llama3.1:8b "zero_shot few_shot" r0`,
-   and the same for `test_b` (200 calls in all).
-3. Check the logs (`ok 50` per config, error types / ROW_IDs). Copy
-   `llama3.1-8b_{zero_shot,few_shot}_r0_{test_a,test_b}.jsonl` into `data/prediction_runs/test/`,
-   then `data/predictions/`, on the machine holding the other test predictions and
-   `../GOC-labeler`. Check 50/50 per file with hash `6a3991073695` / `c13e3a72a57a`.
-4. For test_a, test_b and combined:
-   `python -m src.eval.metrics --set SET --pair llama3.1-8b_zero_shot llama3.1-8b_few_shot`
-   (keeps the existing named pair; no r0 pair) → `python -m src.eval.report_md --set SET`.
-   The zero-shot / few-shot rows must not change.
-5. Update the hand-written summaries and, if wanted, `reports/final_report.md` (descriptive
-   r0 vs r2 / r3 comparison, post-hoc caveat).
+**Test results, r0 baseline (llama3.1, untuned r0 prompts; CARC A100, scored 2026-12-01,
+`445351b`).** Code and `FROZEN["baseline_r0"]` in `1f5b38e`. All 4 files 50/50 with hash
+`6a3991073695` (zero-shot) / `c13e3a72a57a` (few-shot), ROW_IDs match the samples, 0 errors;
+max prompt 6.8k tokens (`num_ctx` 16384). Files `llama3.1-8b_{zero_shot,few_shot}_r0_{set}.jsonl`
+in `data/prediction_runs/test/` and `data/predictions/`. Scored with the existing pair only (no r0
+pair); every zero-shot / few-shot value in `eval_*.json` was checked unchanged. Descriptive only.
 
-**Pilot complete** apart from the r0 baseline above. Silver labeling (Stage 6) was dropped (§3.6, 2026-11-28). Possible future
+| Set | Config | TP / FP / FN / TN | sens | PPV | spec | F1 | grounded recall |
+|---|---|---|---|---|---|---|---|
+| test_a | zero-shot r0 | 9 / 15 / 0 / 26 | 1.00 (0.70–1.00) | 0.38 (0.21–0.57) | 0.63 (0.48–0.76) | 0.55 | 0.78 |
+| test_a | few-shot r0 | 7 / 13 / 2 / 28 | 0.78 (0.45–0.94) | 0.35 (0.18–0.57) | 0.68 (0.53–0.80) | 0.48 | 0.44 |
+| test_b | zero-shot r0 | 10 / 31 / 1 / 8 | 0.91 (0.62–0.98) | 0.24 (0.14–0.39) | 0.21 (0.11–0.36) | 0.38 | 0.73 |
+| test_b | few-shot r0 | 10 / 27 / 1 / 12 | 0.91 (0.62–0.98) | 0.27 (0.15–0.43) | 0.31 (0.19–0.46) | 0.42 | 0.55 |
+| combined | zero-shot r0 | 19 / 46 / 1 / 34 | 0.95 (0.76–0.99) | 0.29 (0.20–0.41) | 0.42 (0.32–0.53) | 0.45 | 0.75 |
+| combined | few-shot r0 | 17 / 40 / 3 / 40 | 0.85 (0.64–0.95) | 0.30 (0.20–0.43) | 0.50 (0.39–0.61) | 0.44 | 0.50 |
+
+- Zero-shot r0 → r2 (combined): −9 FP, same 19 TP; F1 0.45 → 0.50 (dev 0.61 → 0.84).
+- Few-shot r0 → r3: identical combined totals from different notes (r3 better on test_a, r0 on
+  test_b).
+- Zero-shot r0 has higher grounded recall than r2 (0.75 vs 0.60); few-shot r0 has 1 quote given
+  with a `no`. Few-shot r0 is the only config with a `cues_missing` FP (test_a, 1).
+- Prompt tuning gave at most a small gain on test; over-calling `yes` was there before tuning.
+- Hand-written summaries in each `reports/results_*.md` and `final_report.md` §5.3 / §6 updated
+  (no post-hoc caveat, user decision; see §3.6). CARC job IDs not recorded.
+
+**Pilot complete.** Silver labeling (Stage 6) was dropped (§3.6, 2026-11-28). Possible future
 work, not started: larger local models, a fresh and larger test set, a two-step prompt (see the
-report's §9).
+report's §8).
 
 **Notes:**
 - **Earlier local runs (superseded).** Local dev runs stopped partway when the PC hard-powered-off
