@@ -574,6 +574,11 @@ Decisions (user-approved 2026-10-29):
     `reports/rounds/dev_rN/eval.json` + `errors_{config}.csv`. Refuses to overwrite an existing
     round without `--rescore` (use it only after a label revision, and log that in §3.6).
     eval.json also stores the round, its hashes, the ROW_IDs and a gold fingerprint.
+    `--out DIR` (added 2026-12-01; also on `report_md`) writes the same files to DIR instead
+    (dev: `eval.json`; test sets: `eval_{set}.json`). `--extra-pred-dir DIR` (repeatable, added
+    2026-12-04) also reads prediction files from DIR; on test sets it requires `--out`, so extra
+    configs never reach the shared `reports/eval_*.json`. Used for local-only runs →
+    `reports/local/` (gitignored).
   - `src/eval/compare_rounds.py` → `reports/rounds_dev.md`: rounds table; per config × round
     TP/FP/FN/TN, sensitivity, PPV, specificity (Wilson), F1, grounded recall, verified quotes; Δ vs the
     previous round and F1 vs r0; exact McNemar per config for each step, Holm across configs
@@ -843,6 +848,9 @@ pair); every zero-shot / few-shot value in `eval_*.json` was checked unchanged. 
 - Prompt tuning gave at most a small gain on test; over-calling `yes` was there before tuning.
 - Hand-written summaries in each `reports/results_*.md` and `final_report.md` §5.3 / §6 updated
   (no post-hoc caveat, user decision; see §3.6). CARC job IDs not recorded.
+
+**Local-only work** (not committed, user decision 2026-12-04) is documented in the
+gitignored `CLAUDE.local.md`; its results live in the gitignored `reports/local/`.
 
 **Pilot complete.** Silver labeling (Stage 6) was dropped (§3.6, 2026-11-28). Possible future
 work, not started: larger local models, a fresh and larger test set, a two-step prompt (see the

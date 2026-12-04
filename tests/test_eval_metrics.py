@@ -1,6 +1,7 @@
 """Eval metrics on synthetic labels and predictions (no MIMIC data)."""
 
 import json
+import sys
 
 import pandas as pd
 import pytest
@@ -187,6 +188,45 @@ def test_round_outputs_go_to_round_folder(tmp_path):
     assert m.output_paths("dev", "r1", tmp_path) == (
         tmp_path / "rounds" / "dev_r1" / "eval.json", tmp_path / "rounds" / "dev_r1", "errors_")
     assert m.output_paths("test_a", None, tmp_path)[0] == tmp_path / "eval_test_a.json"
+
+
+def test_out_dir_overrides_round_folder(dev_setup, tmp_path):
+    """--out (dev only) writes a round's scoring elsewhere, leaving the round folder untouched."""
+    derived, labels, preds = dev_setup
+    out = tmp_path / "dev_r3_bigmodel"
+    assert m.output_paths("dev", "r3", tmp_path, out) == (out / "eval.json", out, "errors_")
+    r = {"round": "r3", **m.evaluate("dev", m.build_frame("dev", labels, preds, derived), None)}
+    m.write_outputs(r, tmp_path / "reports", out)
+    assert json.loads((out / "eval.json").read_text())["round"] == "r3"
+    assert (out / "errors_noisy_zero_shot.csv").exists()
+    assert not (tmp_path / "reports" / "rounds").exists()
+
+
+def test_out_dir_for_test_sets_keeps_set_name(tmp_path):
+    out = tmp_path / "local"
+    assert m.output_paths("test_a", None, tmp_path, out) == (
+        out / "eval_test_a.json", out, "errors_test_a_")
+
+
+def test_extra_pred_dir_needs_out_on_test_sets(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["metrics", "--set", "test_a", "--extra-pred-dir", "x"])
+    assert m.main() == 1
+    assert "needs --out" in capsys.readouterr().out
+
+
+def test_configs_from_two_folders(dev_setup, tmp_path):
+    """--extra-pred-dir: configs from both folders are scored together; a config in both is an
+    error."""
+    derived, labels, preds = dev_setup
+    extra = tmp_path / "extra"
+    write_preds(extra, "big_zero_shot_dev", [pred(r, "no") for r in range(1, 7)])
+    df = m.build_frame("dev", labels, [preds, extra], derived)
+    assert set(m.configs_in(df)) == {"good_zero_shot", "noisy_zero_shot", "big_zero_shot"}
+    assert set(m.configs_in(m.build_frame("dev", labels, preds, derived))) == {
+        "good_zero_shot", "noisy_zero_shot"}
+    write_preds(extra, "good_zero_shot_dev", [pred(r, "no") for r in range(1, 7)])
+    with pytest.raises(ValueError, match="more than one folder"):
+        m.build_frame("dev", labels, [preds, extra], derived)
 
 
 def test_gold_fingerprint_changes_with_labels():

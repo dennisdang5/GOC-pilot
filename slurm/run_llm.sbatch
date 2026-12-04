@@ -47,7 +47,7 @@ while read -r tag id; do
     [[ -z "$tag" || "$tag" == \#* ]] && continue
     got=$("$OLLAMA" list < /dev/null | awk -v t="$tag" '$1 == t {print $2}')
     [ "$got" = "$id" ] || { echo "model $tag is ${got:-missing}, want $id"; exit 1; }
-done < slurm/models.txt
+done < <(cat slurm/models.txt; [ -f slurm/models.local.txt ] && cat slurm/models.local.txt)
 
 status=0
 for model in $MODELS; do

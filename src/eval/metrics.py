@@ -1,13 +1,18 @@
 """Score LLM predictions against the human gold labels for one set.
 
 Run from the repo root:
-  python -m src.eval.metrics --set dev [--round rN] [--rescore] [--labels ../GOC-labeler/labels]
+  python -m src.eval.metrics --set dev [--round rN] [--rescore] [--out DIR] [--labels ../GOC-labeler/labels]
   python -m src.eval.metrics --set combined --pair CONFIG_A CONFIG_B [--pair ...]
+  python -m src.eval.metrics --set test_a --extra-pred-dir DIR --out reports/local [--pair ...]
 
 Dev is scored per prompt-tuning round (src/llm/rounds.py): only predictions made with that
 round's prompt hashes count. --round defaults to the round matching the current prompts. Output
 goes to reports/rounds/dev_{round}/ (eval.json, errors_{config}.csv), and an existing round is not
-overwritten without --rescore (e.g. after a label revision; log it in CLAUDE.md §3.6). Test sets
+overwritten without --rescore (e.g. after a label revision; log it in CLAUDE.md §3.6). --out DIR
+writes the same files to DIR instead (dev: eval.json; test sets: eval_{set}.json), e.g. to score a
+new model without touching the shared reports. --extra-pred-dir DIR (repeatable) adds the
+prediction files in DIR to those in data/predictions/; on test sets it requires --out, so extra
+configs never reach reports/eval_*.json (used for local-only runs, e.g. reports/local/). Test sets
 are a single frozen run and are not split into rounds. A baseline round run on a test set with
 src/llm/run.py --prompt-round rN has its own prediction file and shows up as an extra config
 named {model}_{strategy}_rN (checked against FROZEN["baseline_rN"]).
@@ -127,34 +132,46 @@ def strategy_of(config: str) -> str:
     return parse_config(config)[0]
 
 
-def check_test_frozen(set_name: str, pred_dir: Path = PRED_DIR,
+def prediction_files(pred_dir: Path | list[Path], suffix: str) -> dict[str, Path]:
+    """config name -> prediction file, across one or more folders. A config found in two folders
+    is an error (it would be ambiguous which file counts)."""
+    dirs = [pred_dir] if isinstance(pred_dir, Path) else list(pred_dir)
+    found: dict[str, Path] = {}
+    for d in dirs:
+        for p in sorted(d.glob(f"*{suffix}.jsonl")):
+            config = p.stem[: -len(suffix)]
+            if config in found:
+                raise ValueError(f"{config}{suffix}: prediction file in more than one folder")
+            found[config] = p
+    return found
+
+
+def check_test_frozen(set_name: str, pred_dir: Path | list[Path] = PRED_DIR,
                       frozen_path: Path = FROZEN_PATH) -> None:
     """Raise PermissionError unless every strategy with predictions on this test set is frozen
     (baseline-round configs: allowed under FROZEN["baseline_rN"]). Only what was run is
     checked, so a freeze of one strategy is enough."""
     for part in PARTS[set_name]:
         suffix = f"_{part}"
-        found = {parse_config(p.stem[: -len(suffix)]) for p in pred_dir.glob(f"*{suffix}.jsonl")}
+        found = {parse_config(c) for c in prediction_files(pred_dir, suffix)}
         if not found:
             raise PermissionError(f"{part}: no prediction files")
         for strategy, prompt_round in sorted(found, key=lambda x: (x[0], x[1] or "")):
             check_frozen(part, strategy, frozen_path, prompt_round)
 
 
-def load_configs(part: str, pred_dir: Path = PRED_DIR,
+def load_configs(part: str, pred_dir: Path | list[Path] = PRED_DIR,
                  round_hashes: dict[str, str] | None = None) -> dict[str, dict]:
     """config name (file stem minus set) -> {ROW_ID: Prediction}. With round_hashes (strategy ->
     prompt hash), only that round's predictions are read."""
-    suffix = f"_{part}"
     out = {}
-    for p in sorted(pred_dir.glob(f"*{suffix}.jsonl")):
-        config = p.stem[: -len(suffix)]
+    for config, p in prediction_files(pred_dir, f"_{part}").items():
         h = round_hashes[strategy_of(config)] if round_hashes else None
         out[config] = read_predictions(p, h)
     return out
 
 
-def build_frame(set_name: str, labels_dir: Path, pred_dir: Path, derived: Path,
+def build_frame(set_name: str, labels_dir: Path, pred_dir: Path | list[Path], derived: Path,
                 round_hashes: dict[str, str] | None = None) -> pd.DataFrame:
     """One row per note: row_id, part, stratum, gold, and per config pred / verified / error."""
     frames, configs, hashes = [], {}, {}
@@ -333,17 +350,22 @@ def print_report(r: dict) -> None:
                   f"p={p['p']:.3f}  p_holm={p['p_holm']:.3f}")
 
 
-def output_paths(set_name: str, round_id: str | None, report_dir: Path = REPORT_DIR
-                 ) -> tuple[Path, Path, str]:
-    """(eval json, folder for error CSVs, CSV name prefix)."""
+def output_paths(set_name: str, round_id: str | None, report_dir: Path = REPORT_DIR,
+                 out_dir: Path | None = None) -> tuple[Path, Path, str]:
+    """(eval json, folder for error CSVs, CSV name prefix). out_dir replaces the default folder
+    (dev: the round folder; test sets: reports/)."""
+    if out_dir is not None:
+        if set_name == "dev":
+            return out_dir / "eval.json", out_dir, "errors_"
+        return out_dir / f"eval_{set_name}.json", out_dir, f"errors_{set_name}_"
     if round_id:
         d = report_dir / "rounds" / f"{set_name}_{round_id}"
         return d / "eval.json", d, "errors_"
     return report_dir / f"eval_{set_name}.json", report_dir, f"errors_{set_name}_"
 
 
-def write_outputs(r: dict, report_dir: Path = REPORT_DIR) -> Path:
-    eval_path, err_dir, prefix = output_paths(r["set"], r.get("round"), report_dir)
+def write_outputs(r: dict, report_dir: Path = REPORT_DIR, out_dir: Path | None = None) -> Path:
+    eval_path, err_dir, prefix = output_paths(r["set"], r.get("round"), report_dir, out_dir)
     err_dir.mkdir(parents=True, exist_ok=True)
     eval_path.write_text(json.dumps(r, indent=2) + "\n", encoding="utf-8")
     for c, s in r["configs"].items():
@@ -355,6 +377,12 @@ def write_outputs(r: dict, report_dir: Path = REPORT_DIR) -> Path:
     return eval_path
 
 
+def _show(path: Path) -> str:
+    """Path relative to the repo root when it is inside it (for printing)."""
+    path = path.resolve()
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.as_posix()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", dest="set_name", required=True, choices=list(PARTS))
@@ -364,6 +392,10 @@ def main() -> int:
                     help="dev only: tuning round to score (default: the current prompts' round)")
     ap.add_argument("--rescore", action="store_true",
                     help="dev only: overwrite an existing round's results")
+    ap.add_argument("--out", type=Path,
+                    help="write eval JSON and error CSVs to this folder instead of the default")
+    ap.add_argument("--extra-pred-dir", type=Path, action="append", default=[],
+                    help="also read prediction files from this folder (test sets: needs --out)")
     args = ap.parse_args()
     round_id, round_hashes = None, None
     if args.set_name == "dev":
@@ -377,21 +409,25 @@ def main() -> int:
             print(f"refused: unknown round {round_id}; rounds: {list(rounds)}")
             return 1
         round_hashes = rounds[round_id]["prompt_hash"]
-        eval_path = output_paths("dev", round_id)[0]
+        eval_path = output_paths("dev", round_id, out_dir=args.out)[0]
         if eval_path.exists() and not args.rescore:
-            print(f"refused: {eval_path.relative_to(ROOT).as_posix()} exists; "
-                  "pass --rescore to overwrite it")
+            print(f"refused: {_show(eval_path)} exists; pass --rescore to overwrite it")
             return 1
     elif args.round_id or args.rescore:
         print("refused: --round / --rescore are for dev only (test sets are a single run)")
         return 1
+    elif args.extra_pred_dir and not args.out:
+        print("refused: --extra-pred-dir on a test set needs --out, so extra configs never reach "
+              "the shared reports/eval_*.json")
+        return 1
+    pred_dirs = [PRED_DIR, *args.extra_pred_dir]
     try:
-        check_test_frozen(args.set_name)
-    except PermissionError as e:
+        check_test_frozen(args.set_name, pred_dirs)
+    except (PermissionError, ValueError) as e:  # config names / file names only
         print(f"refused: {e}")
         return 1
     try:
-        df = build_frame(args.set_name, args.labels, PRED_DIR, DERIVED, round_hashes)
+        df = build_frame(args.set_name, args.labels, pred_dirs, DERIVED, round_hashes)
         report = evaluate(args.set_name, df, [tuple(p) for p in args.pair] if args.pair else None)
         if round_id:
             report = {"round": round_id, "prompt_hash": round_hashes, **report}
@@ -401,8 +437,8 @@ def main() -> int:
     if round_id:
         print(f"round {round_id}: prompts {round_hashes}")
     print_report(report)
-    eval_path = write_outputs(report)
-    print(f"\nwrote {eval_path.relative_to(ROOT).as_posix()} and the error CSVs beside it")
+    eval_path = write_outputs(report, out_dir=args.out)
+    print(f"\nwrote {_show(eval_path)} and the error CSVs beside it")
     return 0
 
 

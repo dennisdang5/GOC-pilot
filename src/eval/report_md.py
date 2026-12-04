@@ -2,6 +2,8 @@
 
 Run from the repo root (after src.eval.metrics has written the JSON):
   python -m src.eval.report_md --set dev [--round rN]    # reports/rounds/dev_rN/results.md
+  python -m src.eval.report_md --set dev --round rN --out DIR   # DIR/results.md (metrics --out)
+  python -m src.eval.report_md --set test_a --out DIR            # DIR/results_test_a.md
   python -m src.eval.report_md --set test_a              # reports/results_test_a.md
 
 Dev is rendered per prompt-tuning round (--round defaults to the current prompts' round), with a
@@ -235,6 +237,7 @@ def main() -> int:
     ap.add_argument("--set", dest="set_name", required=True, choices=list(PARTS))
     ap.add_argument("--reports", type=Path, default=REPORT_DIR)
     ap.add_argument("--round", dest="round_id", help="dev only (default: current prompts' round)")
+    ap.add_argument("--out", type=Path, help="folder written by metrics --out")
     args = ap.parse_args()
     round_id, entry = None, None
     if args.set_name == "dev":
@@ -244,9 +247,9 @@ def main() -> int:
             print(f"unknown round {round_id}; rounds: {list(rounds)}")
             return 1
         entry = rounds[round_id]
-    src = output_paths(args.set_name, round_id, args.reports)[0]
+    src = output_paths(args.set_name, round_id, args.reports, args.out)[0]
     if not src.exists():
-        extra = f" --round {round_id}" if round_id else ""
+        extra = (f" --round {round_id}" if round_id else "") + (f" --out {args.out}" if args.out else "")
         print(f"missing {src.name}; run python -m src.eval.metrics --set {args.set_name}{extra} "
               "first")
         return 1
@@ -254,7 +257,9 @@ def main() -> int:
     summary = extract_summary(out.read_text(encoding="utf-8")) if out.exists() else None
     out.write_text(render(json.loads(src.read_text(encoding="utf-8")), summary, entry),
                    encoding="utf-8")
-    print(f"wrote {out.relative_to(args.reports.parent).as_posix()}")
+    base = args.reports.resolve().parent
+    shown = out.resolve().relative_to(base) if out.resolve().is_relative_to(base) else out
+    print(f"wrote {shown.as_posix()}")
     if summary:
         print("kept the hand-written summary block; check it still matches the new numbers")
     return 0

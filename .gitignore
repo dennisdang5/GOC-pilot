@@ -33,3 +33,8 @@ src/llm/fewshot_drafts/*
 
 # Claude Code personal settings (local only)
 .claude/settings.local.json
+
+# Local-only work (user decision 2026-12-04): notes, results and model pins
+CLAUDE.local.md
+reports/local/
+slurm/models.local.txt
