@@ -856,6 +856,58 @@ gitignored `CLAUDE.local.md`; its results live in the gitignored `reports/local/
 work, not started: larger local models, a fresh and larger test set, a two-step prompt (see the
 report's §8).
 
+**Future work: reducing false positives (suggestions, 2026-12-04; not started).** Over-calling
+`yes` is the main test error (PPV ≈ 0.3). The model mistakes notes that *mention* GOC-related
+things (comfort-care orders, code status, planned meetings, updates) for notes that document a
+conversation. Ideas, in the order of expected value:
+
+- **Precondition: new labeled data.** Any fix needs a new, larger dev set and a fresh test set.
+  - Dev (30 notes, 8 positives) is too small to measure a false-positive fix, and a strong
+    model can already be near-perfect on it.
+  - test_a / test_b have been reused for several comparisons after their first scoring. Do not
+    tune on their errors or read their false-positive notes, or every later test number is
+    optimistic.
+  - Enrich the new set for cue-rich notes charted near death, stratify it by note type, and aim
+    for 10–15 positives per type you care about (more discharge summaries and Social Work notes).
+1. **Second-pass check on `yes` answers** (the two-step prompt). Only `yes` calls get a second
+   prompt with the quoted sentence and narrow questions:
+   - Did the conversation actually happen (not planned)?
+   - Were the patient, family or proxy part of it?
+   - Was it about goals, values, prognosis or preferences, rather than a status, order or update?
+
+   A fixed rule turns the answers into yes / no. It can only remove `yes` calls, so recall drops
+   at most a little.
+2. **Examples aimed at the failure modes.**
+   - Discharge-summary hard negatives (a hospital-course summary that mentions CMO or hospice
+     without describing a conversation).
+   - Social Work positives: the few-shot misses are mostly Social Work notes (8B few-shot misses
+     2 of 6 Social Work positives; zero-shot 0).
+   - The physician-written r4 examples need `num_ctx` 32768.
+3. **A score instead of a bare yes / no.** Read P(yes) from token log-probabilities and choose
+   the cut-off for the wanted sensitivity / PPV on dev. vLLM provides them; check whether the
+   Ollama version in use does.
+4. **Reasoning before the answer.** Add a short reasoning field ahead of `evidence_span` in the
+   output schema. Needs a higher `num_predict` and is slower.
+5. **Clarify the discharge-summary rule with the physician.** Most configs call `yes` on most
+   gold-no discharge summaries (combined: 8B few-shot 7/7, r0 zero-shot 7/7, r0 few-shot 6/7,
+   8B zero-shot 3/7). The definition may be unclear for summaries of earlier conversations (the
+   edge-case table counts secondhand reports as `yes`). Have a second labeler label part of the
+   new set, to see whether humans agree on these notes.
+
+Not recommended:
+- **Rotating cross-validation by note type** (test on Physician notes, then discharge summaries,
+  then the rest) on the current data.
+  - With fixed prompts nothing is fitted, so it only repeats the per-type breakdown.
+  - The folds are tiny: Discharge summary 10 notes (3 positive), General 12 (3), Social Work
+    9 (6).
+  - Tuning on test_a / test_b would leave no held-out set.
+  - Instead: report per note type; tune any type-specific choice on the new dev set (or stratified
+    k-fold over pooled dev notes); confirm once on the fresh test set. Leave-one-type-out
+    (does tuning on one type carry over to another?) only once each type has dozens of labeled
+    notes.
+- **Flipping a `yes` without a verified quote to `no`.** Grounded recall is about 0.60, so it would
+  cut sensitivity from 0.95 to about 0.60 for the primary config.
+
 **Notes:**
 - **Earlier local runs (superseded).** Local dev runs stopped partway when the PC hard-powered-off
   (Kernel-Power 41, no bugcheck; 4 earlier occurrences since June, so likely PSU / stability, not
